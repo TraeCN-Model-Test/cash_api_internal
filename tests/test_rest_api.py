@@ -197,6 +197,67 @@ class TestTodoAPI:
         assert data["page"] == 2
         assert data["items"][0]["content"] == "测试待办2"
 
+    def test_create_todo(self, test_app):
+        """测试创建新待办事项"""
+        new_todo_data = {
+            "content": "新测试待办",
+            "category": "工作",
+            "tags": "新测试,API",
+            "deadline": "2024-01-01T23:59:59",
+            "status": "todo"
+        }
+
+        response = test_app.post("/api/todos/", json=new_todo_data)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["content"] == new_todo_data["content"]
+        assert data["category"] == new_todo_data["category"]
+        assert data["tags"] == new_todo_data["tags"]
+        assert data["status"] == new_todo_data["status"]
+
+        # 验证新待办事项已添加到列表中
+        response = test_app.get("/api/todos/")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 4
+
+    def test_update_todo(self, test_app):
+        """测试更新待办事项"""
+        updated_todo_data = {
+            "content": "更新后的测试待办1",
+            "category": "更新后的分类",
+            "tags": "更新,API",
+            "deadline": "2024-01-15T23:59:59",
+            "status": "doing"
+        }
+
+        response = test_app.put("/api/todos/1", json=updated_todo_data)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["content"] == updated_todo_data["content"]
+        assert data["category"] == updated_todo_data["category"]
+        assert data["tags"] == updated_todo_data["tags"]
+        assert data["status"] == updated_todo_data["status"]
+
+        # 测试更新不存在的待办事项
+        response = test_app.put("/api/todos/999", json=updated_todo_data)
+        assert response.status_code == 404
+
+    def test_delete_todo(self, test_app):
+        """测试删除待办事项"""
+        response = test_app.delete("/api/todos/2")
+        assert response.status_code == 204
+
+        # 验证待办事项已删除
+        response = test_app.get("/api/todos/")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 2
+
+        # 测试删除不存在的待办事项
+        response = test_app.delete("/api/todos/999")
+        assert response.status_code == 404
+
 
 class TestTransactionAPI:
     """交易账单API测试"""
@@ -268,3 +329,64 @@ class TestTransactionAPI:
         assert data["page"] == 2
         assert len(data["items"]) == 1
         assert data["items"][0]["amount"] == 100.0
+
+    def test_create_transaction(self, test_app):
+        """测试创建新交易记录"""
+        new_transaction_data = {
+            "amount": -500.0,
+            "category": "购物",
+            "notes": "新测试交易记录",
+            "created_at": "2024-01-01T12:00:00",
+            "tags": "新测试,API"
+        }
+
+        response = test_app.post("/api/transactions/", json=new_transaction_data)
+        assert response.status_code == 201
+        data = response.json()
+        assert data["amount"] == new_transaction_data["amount"]
+        assert data["category"] == new_transaction_data["category"]
+        assert data["notes"] == new_transaction_data["notes"]
+        assert data["tags"] == new_transaction_data["tags"]
+
+        # 验证新交易记录已添加到列表中
+        response = test_app.get("/api/transactions/")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 4
+
+    def test_update_transaction(self, test_app):
+        """测试更新交易记录"""
+        updated_transaction_data = {
+            "amount": -300.0,
+            "category": "更新后的分类",
+            "notes": "更新后的测试交易记录",
+            "created_at": "2024-01-15T12:00:00",
+            "tags": "更新,API"
+        }
+
+        response = test_app.put("/api/transactions/1", json=updated_transaction_data)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["amount"] == updated_transaction_data["amount"]
+        assert data["category"] == updated_transaction_data["category"]
+        assert data["notes"] == updated_transaction_data["notes"]
+        assert data["tags"] == updated_transaction_data["tags"]
+
+        # 测试更新不存在的交易记录
+        response = test_app.put("/api/transactions/999", json=updated_transaction_data)
+        assert response.status_code == 404
+
+    def test_delete_transaction(self, test_app):
+        """测试删除交易记录"""
+        response = test_app.delete("/api/transactions/2")
+        assert response.status_code == 204
+
+        # 验证交易记录已删除
+        response = test_app.get("/api/transactions/")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 2
+
+        # 测试删除不存在的交易记录
+        response = test_app.delete("/api/transactions/999")
+        assert response.status_code == 404

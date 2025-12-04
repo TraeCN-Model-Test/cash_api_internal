@@ -1,11 +1,11 @@
 """待办事项API路由"""
 from typing import Optional
-from fastapi import APIRouter, Query, Depends, HTTPException
+from fastapi import APIRouter, Query, Depends, HTTPException, Body
 from sqlalchemy.orm import Session
 from fastapi_pagination import Page, paginate
 from cashlog.models.db import get_db
 from cashlog.services.todo_service import TodoService
-from cashlog.models.schemas import Todo
+from cashlog.models.schemas import Todo, TodoCreate, TodoUpdate
 
 router = APIRouter(
     prefix="/todos",
@@ -62,3 +62,75 @@ def get_todo_by_id(
     if not todo:
         raise HTTPException(status_code=404, detail="待办事项不存在")
     return todo
+
+
+@router.post("/", response_model=Todo, status_code=201, summary="创建新待办事项", description="创建新的待办事项")
+def create_todo(
+    todo_data: TodoCreate = Body(..., description="待办事项数据"),
+    db: Session = Depends(get_db)
+):
+    """
+    创建新待办事项
+    
+    - **content**: 待办内容（必填）
+    - **category**: 待办分类（必填）
+    - **tags**: 待办标签
+    - **deadline**: 截止时间
+    - **transaction_id**: 关联交易ID
+    - **status**: 待办状态
+    """
+    try:
+        # 将Pydantic模型转换为字典
+        todo_dict = todo_data.model_dump()
+        new_todo = TodoService.create_todo(db, todo_dict)
+        return new_todo
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.put("/{todo_id}", response_model=Todo, summary="更新待办事项", description="根据ID更新待办事项的信息")
+def update_todo(
+    todo_id: int,
+    todo_data: TodoUpdate = Body(..., description="更新的待办事项数据"),
+    db: Session = Depends(get_db)
+):
+    """
+    更新待办事项
+    
+    - **todo_id**: 待办事项ID
+    - **content**: 待办内容
+    - **category**: 待办分类
+    - **tags**: 待办标签
+    - **deadline**: 截止时间
+    - **transaction_id**: 关联交易ID
+    - **status**: 待办状态
+    """
+    try:
+        # 将Pydantic模型转换为字典
+        todo_dict = todo_data.model_dump()
+        updated_todo = TodoService.update_todo(db, todo_id, todo_dict)
+        return updated_todo
+    except ValueError as e:
+        if str(e).startswith("待办事项ID"):
+            raise HTTPException(status_code=404, detail="待办事项不存在")
+        else:
+            raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.delete("/{todo_id}", status_code=204, summary="删除待办事项", description="根据ID删除待办事项")
+def delete_todo(
+    todo_id: int,
+    db: Session = Depends(get_db)
+):
+    """
+    删除待办事项
+    
+    - **todo_id**: 待办事项ID
+    """
+    try:
+        TodoService.delete_todo(db, todo_id)
+    except ValueError as e:
+        if str(e).startswith("待办事项ID"):
+            raise HTTPException(status_code=404, detail="待办事项不存在")
+        else:
+            raise HTTPException(status_code=400, detail=str(e))
