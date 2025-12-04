@@ -50,16 +50,21 @@ class TodoService:
         # 如果提供了截止时间，设置截止时间
         if todo_data.get("deadline"):
             try:
-                # 支持多种时间格式
-                formats = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
-                for fmt in formats:
-                    try:
-                        todo.deadline = datetime.strptime(todo_data["deadline"], fmt)
-                        break
-                    except ValueError:
-                        continue
+                # 如果是datetime对象，直接使用
+                if isinstance(todo_data["deadline"], datetime):
+                    todo.deadline = todo_data["deadline"]
                 else:
-                    raise ValueError("截止时间格式不正确，请使用YYYY-MM-DD HH:MM:SS格式")
+                    # 支持多种时间格式
+                    formats = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+                               "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"]
+                    for fmt in formats:
+                        try:
+                            todo.deadline = datetime.strptime(todo_data["deadline"], fmt)
+                            break
+                        except ValueError:
+                            continue
+                    else:
+                        raise ValueError("截止时间格式不正确，请使用YYYY-MM-DD HH:MM:SS或YYYY-MM-DDTHH:MM:SS格式")
             except ValueError as e:
                 raise e
 
@@ -208,21 +213,32 @@ class TodoService:
         if "tags" in todo_data:
             todo.tags = todo_data["tags"].strip() or None
             
+        if "status" in todo_data:
+            status = todo_data["status"].strip()
+            if status not in ["todo", "doing", "done"]:
+                raise ValueError("状态格式不正确，可选值：todo, doing, done")
+            todo.status = status
+            
         if "deadline" in todo_data:
             if todo_data["deadline"] is None:
                 todo.deadline = None
             else:
                 try:
-                    # 支持多种时间格式
-                    formats = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
-                    for fmt in formats:
-                        try:
-                            todo.deadline = datetime.strptime(todo_data["deadline"], fmt)
-                            break
-                        except ValueError:
-                            continue
+                    # 如果是datetime对象，直接使用
+                    if isinstance(todo_data["deadline"], datetime):
+                        todo.deadline = todo_data["deadline"]
                     else:
-                        raise ValueError("截止时间格式不正确，请使用YYYY-MM-DD HH:MM:SS格式")
+                        # 支持多种时间格式
+                        formats = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+                                   "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"]
+                        for fmt in formats:
+                            try:
+                                todo.deadline = datetime.strptime(todo_data["deadline"], fmt)
+                                break
+                            except ValueError:
+                                continue
+                        else:
+                            raise ValueError("截止时间格式不正确，请使用YYYY-MM-DD HH:MM:SS或YYYY-MM-DDTHH:MM:SS格式")
                 except ValueError as e:
                     raise e
         
@@ -237,7 +253,6 @@ class TodoService:
                         transaction.todo = None
                 todo.transaction_id = None
             else:
-                from cashlog.models.transaction import Transaction
                 transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
                 if not transaction:
                     raise ValueError(f"交易ID {transaction_id} 不存在")
@@ -258,6 +273,32 @@ class TodoService:
         db.refresh(todo)
         return todo
     
+    @staticmethod
+    def delete_todo(db: Session, todo_id: int) -> None:
+        """
+        删除待办事项
+        
+        Args:
+            db: 数据库会话
+            todo_id: 待办事项ID
+        """
+        todo = db.query(Todo).filter(Todo.id == todo_id).first()
+        if not todo:
+            raise ValueError(f"待办事项ID {todo_id} 不存在")
+            
+        # 解除与交易的关联
+        if todo.transaction_id is not None:
+            from cashlog.models.transaction import Transaction
+            transaction = db.query(Transaction).filter(Transaction.id == todo.transaction_id).first()
+            if transaction:
+                transaction.todo = None
+                db.commit()
+                db.refresh(transaction)
+            
+        # 删除待办事项
+        db.delete(todo)
+        db.commit()
+
     @staticmethod
     def remove_todo_transaction_link(db: Session, todo_id: int) -> Todo:
         """

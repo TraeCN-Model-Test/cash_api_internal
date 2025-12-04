@@ -65,16 +65,21 @@ class TransactionService:
         # 如果提供了时间，设置时间
         if transaction_data.get("created_at"):
             try:
-                # 支持多种时间格式
-                formats = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
-                for fmt in formats:
-                    try:
-                        transaction.created_at = datetime.strptime(transaction_data["created_at"], fmt)
-                        break
-                    except ValueError:
-                        continue
+                # 如果是datetime对象，直接使用
+                if isinstance(transaction_data["created_at"], datetime):
+                    transaction.created_at = transaction_data["created_at"]
                 else:
-                    raise ValueError("时间格式不正确，请使用YYYY-MM-DD HH:MM:SS格式")
+                    # 支持多种时间格式
+                    formats = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+                               "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"]
+                    for fmt in formats:
+                        try:
+                            transaction.created_at = datetime.strptime(transaction_data["created_at"], fmt)
+                            break
+                        except ValueError:
+                            continue
+                    else:
+                        raise ValueError("时间格式不正确，请使用YYYY-MM-DD HH:MM:SS或YYYY-MM-DDTHH:MM:SS格式")
             except ValueError as e:
                 raise e
 
@@ -217,6 +222,31 @@ class TransactionService:
         db.refresh(transaction)
         return transaction
     
+    @staticmethod
+    def delete_transaction(db: Session, transaction_id: int) -> None:
+        """
+        删除交易记录
+        
+        Args:
+            db: 数据库会话
+            transaction_id: 交易ID
+        """
+        transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+        if not transaction:
+            raise ValueError(f"交易ID {transaction_id} 不存在")
+            
+        # 解除与待办事项的关联
+        from cashlog.models.todo import Todo
+        existing_todo = db.query(Todo).filter(Todo.transaction_id == transaction.id).first()
+        if existing_todo:
+            existing_todo.transaction_id = None
+            db.commit()
+            db.refresh(existing_todo)
+            
+        # 删除交易记录
+        db.delete(transaction)
+        db.commit()
+
     @staticmethod
     def remove_transaction_todo_link(db: Session, transaction_id: int) -> Transaction:
         """
