@@ -212,27 +212,40 @@ uv run python main.py data restore -i ~/cashlog_backup.db -y -b False
 #### 启动API服务器
 ```bash
 # 启动API服务器（默认端口8000）
-uv run python src/cashlog/rest/api.py
+uv run uvicorn src.cashlog.api:app --reload
 
 # 自定义端口
-uv run python src/cashlog/rest/api.py --port 8080
+uv run uvicorn src.cashlog.api:app --reload --port 8080
 ```
+
+#### API文档
+启动API服务器后，可以通过以下URL访问API文档：
+- Swagger UI: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
 
 #### API端点
 ```bash
 # 待办事项API
-GET    /todos              # 获取待办事项列表
-GET    /todos/{todo_id}    # 获取特定待办事项
-POST   /todos              # 创建待办事项
-PUT    /todos/{todo_id}    # 更新待办事项
-DELETE /todos/{todo_id}    # 删除待办事项
+GET    /api/todos              # 获取待办事项列表
+GET    /api/todos/{todo_id}    # 获取特定待办事项
+POST   /api/todos              # 创建待办事项
+PUT    /api/todos/{todo_id}    # 更新待办事项
+DELETE /api/todos/{todo_id}    # 删除待办事项
 
 # 交易记录API
-GET    /transactions              # 获取交易记录列表
-GET    /transactions/{trans_id}   # 获取特定交易记录
-POST   /transactions              # 创建交易记录
-PUT    /transactions/{trans_id}   # 更新交易记录
-DELETE /transactions/{trans_id}   # 删除交易记录
+GET    /api/transactions              # 获取交易记录列表
+GET    /api/transactions/{trans_id}   # 获取特定交易记录
+POST   /api/transactions              # 创建交易记录
+PUT    /api/transactions/{trans_id}   # 更新交易记录
+DELETE /api/transactions/{trans_id}   # 删除交易记录
+
+# 报表API
+GET    /api/report/              # 生成多维度收支报表
+GET    /api/report/monthly       # 生成月度收支报表
+
+# 数据管理API
+POST   /api/data/backup         # 创建数据库备份
+POST   /api/data/restore        # 从备份文件恢复数据库
 ```
 
 ## 🧪 测试
@@ -256,8 +269,14 @@ uv run pytest
 ## 📁 项目结构
 
 ```
-cash_web_04/
+cash_api_internal/
 ├── src/cashlog/           # 源代码目录
+│   ├── api/              # REST API
+│   │   ├── __init__.py   # FastAPI应用创建
+│   │   ├── todo.py       # 待办事项API路由
+│   │   ├── transaction.py # 交易记录API路由
+│   │   ├── report.py     # 报表API路由
+│   │   └── data.py       # 数据管理API路由
 │   ├── cli/              # 命令行接口
 │   │   ├── data_cli.py   # 数据管理命令
 │   │   ├── main_cli.py   # 主命令接口
@@ -266,14 +285,9 @@ cash_web_04/
 │   │   └── transaction_cli.py # 交易命令
 │   ├── models/           # 数据模型
 │   │   ├── db.py         # 数据库配置
+│   │   ├── schemas.py    # API响应模型
 │   │   ├── todo.py       # 待办事项模型
 │   │   └── transaction.py # 交易模型
-│   ├── rest/             # REST API
-│   │   ├── api.py        # API主入口
-│   │   ├── models.py     # API数据模型
-│   │   └── routers/      # API路由
-│   │       ├── todos.py  # 待办事项路由
-│   │       └── transactions.py # 交易记录路由
 │   ├── services/         # 业务逻辑服务
 │   │   ├── data_service.py # 数据管理服务
 │   │   ├── report_service.py # 报表服务
@@ -285,6 +299,7 @@ cash_web_04/
 │   ├── test_backup_restore_cli.py            # 备份恢复CLI命令测试
 │   ├── test_backup_restore_service.py        # 备份恢复服务功能测试
 │   ├── test_cli_utilities.py                 # CLI工具类测试基类
+│   ├── test_report_data_api.py               # 报表数据API测试
 │   ├── test_report_generation_cli.py         # 报表生成CLI命令测试
 │   ├── test_report_generation_service.py     # 报表生成服务功能测试
 │   ├── test_rest_api.py                      # REST API接口测试
@@ -338,7 +353,7 @@ uv run black src/ tests/
 
 4. 启动API服务器（开发模式）
 ```bash
-uv run uvicorn src.cashlog.rest.api:app --reload
+uv run uvicorn src.cashlog.api:app --reload
 ```
 
 ### 项目文档
